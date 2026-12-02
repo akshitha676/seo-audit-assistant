@@ -1,0 +1,460 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEO Audit Assistant</title>
+
+<style>
+  body {
+    font-family: system-ui, sans-serif;
+    max-width: 960px;
+    margin: 2rem auto;
+    padding: 0 1rem;
+    color: #1b1f24;
+  }
+
+  form {
+    display: flex;
+    gap: .5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+
+  input[type=text] {
+    flex: 1;
+    min-width: 260px;
+    padding: .5rem;
+  }
+
+  input[type=number] {
+    width: 5rem;
+    padding: .5rem;
+  }
+
+  button {
+    padding: .5rem 1rem;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: .6;
+  }
+
+  .score {
+    font-size: 3rem;
+    font-weight: 700;
+  }
+
+  .card {
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: .8rem 1rem;
+    margin: .8rem 0;
+  }
+
+  .pass { color: #1a7f37; }
+  .warn { color: #9a6700; }
+  .fail { color: #cf222e; }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: .9rem;
+  }
+
+  td, th {
+    border-bottom: 1px solid #d0d7de;
+    padding: .5rem .4rem;
+    text-align: left;
+    word-break: break-all;
+  }
+
+  .muted {
+    color: #57606a;
+    font-size: .9rem;
+  }
+
+  pre {
+    background: #f6f8fa;
+    padding: .8rem;
+    overflow: auto;
+    border-radius: 6px;
+  }
+
+  .loading { color: #0969da; }
+</style>
+</head>
+
+<body>
+
+<h1>SEO Audit Assistant</h1>
+
+<form id="f">
+  <input type="text" id="url" placeholder="https://example.com" required>
+
+  <label>
+    Max pages
+    <input type="number" id="max" value="25" min="1" max="100">
+  </label>
+
+  <label>
+    <input type="checkbox" id="llm" checked>
+    Use Gemini for action list
+  </label>
+
+  <button id="go" type="submit">Audit</button>
+</form>
+
+<div id="status" class="muted"></div>
+<div id="out"></div>
+
+<script>
+
+const $ = (id) => document.getElementById(id);
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+
+  if (text !== undefined && text !== null) {
+    e.textContent = String(text);
+  }
+
+  if (cls) {
+    e.className = cls;
+  }
+
+  return e;
+}
+
+function display(value) {
+  if (value === undefined || value === null) {
+    return "N/A";
+  }
+
+  return String(value);
+}
+
+
+// Handle form submission
+$("f").addEventListener("submit", async (ev) => {
+
+  ev.preventDefault();
+
+  $("out").replaceChildren();
+  $("go").disabled = true;
+
+  $("status").textContent =
+    "Crawling... this can take up to a couple of minutes.";
+
+  $("status").className = "muted loading";
+
+  try {
+
+    const res = await fetch("/audit", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        url: $("url").value.trim(),
+        max_pages: Number($("max").value),
+        use_llm: $("llm").checked
+      })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+
+      const message =
+        data?.error?.message ||
+        data?.detail ||
+        "Something went wrong while performing the audit.";
+
+      $("status").textContent = "";
+
+      $("out").append(
+        el("p", "Error: " + message, "fail")
+      );
+
+      return;
+    }
+
+    const pages = data.crawl?.pages_crawled ?? 0;
+    const duration = data.crawl?.duration_seconds ?? "N/A";
+
+    $("status").textContent =
+      `Done: ${pages} pages in ${duration}s`;
+
+    $("status").className = "muted pass";
+
+    render(data);
+
+  } catch (e) {
+
+    $("status").textContent = "";
+
+    $("out").append(
+      el("p", "Request failed: " + e.message, "fail")
+    );
+
+    console.error("Audit error:", e);
+
+  } finally {
+
+    $("go").disabled = false;
+
+  }
+
+});
+
+
+// Render all audit results
+function render(d) {
+
+  const out = $("out");
+  out.replaceChildren();
+
+  // 1. OVERALL SEO SCORE
+
+  const top = el("div", undefined, "card");
+
+  top.append(
+    el("div", "Overall SEO score", "muted"),
+
+    el(
+      "div",
+      (d.overall?.score == null
+        ? "N/A"
+        : display(d.overall.score)) + " / 100",
+      "score " + (d.overall?.status || "")
+    ),
+
+    el(
+      "div",
+      display(d.overall?.formula),
+      "muted"
+    )
+  );
+
+  out.append(top);
+
+
+  // 2. FIVE SEO METRICS
+
+  const metrics = d.metrics || {};
+
+  for (const m of Object.values(metrics)) {
+
+    if (!m || !m.name) continue;
+
+    const c = el("div", undefined, "card");
+
+    c.append(
+      el(
+        "h3",
+        `${m.name}: ${m.score == null ? "N/A" : display(m.score)}/100 (${display(m.status).toUpperCase()}), weight ${display(m.weight)}`,
+        m.status || ""
+      ),
+
+      el(
+        "p",
+        "Why it matters: " + display(m.why_it_matters)
+      ),
+
+      el(
+        "p",
+        "How measured: " + display(m.how_measured),
+        "muted"
+      ),
+
+      el(
+        "p",
+        "Good / bad: " + display(m.good_bad),
+        "muted"
+      )
+    );
+
+    const issues = m.issues_sample || [];
+
+    if (issues.length > 0) {
+
+      const ul = el("ul");
+
+      issues.forEach(issue => {
+        ul.append(el("li", issue));
+      });
+
+      c.append(
+        el("b", `Issues (${display(m.issue_count)}, first ${issues.length}):`),
+        ul
+      );
+
+    } else if (m.score == null) {
+
+      c.append(
+        el("p", "Insufficient data to evaluate this metric.", "warn")
+      );
+
+    } else {
+
+      c.append(
+        el("p", "No issues found.", "pass")
+      );
+
+    }
+
+    out.append(c);
+  }
+
+
+  // 3. BROKEN INTERNAL LINKS
+
+  const brokenMetric = metrics.broken_links;
+
+  const broken = brokenMetric?.details?.broken || [];
+
+  const checkedLinks =
+    brokenMetric?.details?.internal_links_checked ?? 0;
+
+  const linkCard = el("div", undefined, "card");
+
+  linkCard.append(
+    el("h3", "Broken internal links")
+  );
+
+  if (checkedLinks === 0) {
+
+    linkCard.append(
+      el(
+        "p",
+        "Insufficient data: No internal links were available to check.",
+        "warn"
+      )
+    );
+
+  } else if (broken.length > 0) {
+
+    const t = el("table");
+    const head = el("tr");
+
+    ["URL", "Status", "Found on"].forEach(h => {
+      head.append(el("th", h));
+    });
+
+    t.append(head);
+
+    broken.forEach(x => {
+
+      const r = el("tr");
+
+      const foundOn = Array.isArray(x.found_on)
+        ? x.found_on.join(", ")
+        : display(x.found_on);
+
+      r.append(
+        el("td", display(x.url)),
+        el("td", display(x.status ?? x.error)),
+        el("td", foundOn)
+      );
+
+      t.append(r);
+    });
+
+    linkCard.append(t);
+
+  } else {
+
+    linkCard.append(
+      el(
+        "p",
+        `No broken internal links found. ${checkedLinks} links checked.`,
+        "pass"
+      )
+    );
+
+  }
+
+  out.append(linkCard);
+
+
+  // 4. GEMINI AI ACTION LIST
+
+  const a = d.action_list;
+
+  const ac = el("div", undefined, "card");
+
+  ac.append(
+    el("h3", "Prioritised Action List")
+  );
+
+  if (a && Array.isArray(a.actions)) {
+
+    const source =
+      `Written by: ${display(a.source)}` +
+      (a.model ? ` (${a.model})` : "") +
+      (a.note ? ` - ${a.note}` : "");
+
+    ac.append(
+      el("p", source, "muted")
+    );
+
+    if (a.actions.length > 0) {
+
+      const ol = el("ol");
+
+      a.actions.forEach(x => {
+
+        const actionText =
+          `[${display(x.priority).toUpperCase()}] ` +
+          `(${display(x.metric)}, effort ${display(x.effort)}) ` +
+          `${display(x.action)} - ${display(x.why)}`;
+
+        ol.append(el("li", actionText));
+      });
+
+      ac.append(ol);
+
+    } else {
+
+      ac.append(
+        el("p", "No recommendations available.", "muted")
+      );
+
+    }
+
+  } else {
+
+    ac.append(
+      el(
+        "p",
+        "AI action list is unavailable. Please check Gemini API configuration or backend logs.",
+        "warn"
+      )
+    );
+
+  }
+
+  out.append(ac);
+
+
+  // 5. RAW JSON RESPONSE
+
+  const raw = el("details");
+
+  raw.append(
+    el("summary", "View Raw JSON"),
+    el("pre", JSON.stringify(d, null, 2))
+  );
+
+  out.append(raw);
+
+}
+
+</script>
+
+</body>
+</html>
