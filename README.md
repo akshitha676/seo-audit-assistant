@@ -86,7 +86,7 @@ seo-audit-assistant/
 Clone the repository:
 
 ```bash
-git clone <your-github-repository-url>
+git clone https://github.com/akshitha676/seo-audit-assistant.git
 cd seo-audit-assistant
 ```
 
