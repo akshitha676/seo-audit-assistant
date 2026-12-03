@@ -1,40 +1,16 @@
 # Results and Observations
 
-This document records sample results from running SEO Audit Assistant against two live websites.
+## Selected website
 
-The results represent individual audit runs. Website content, page availability and crawl behaviour can change, so running the same audit again may produce different results.
+**Primary website:** [Zoho](https://www.zoho.com/)
 
-## 1. Wikipedia
+I selected Zoho because it is a real product-company website with multiple accessible HTML pages. It provides a useful target for checking whether the application can crawl beyond a single landing page and report page-level SEO findings across a larger site.
 
-**Website:** https://www.wikipedia.org/
+I also ran a smaller edge-case audit against [Wikipedia](https://www.wikipedia.org/) to observe how the application handles a crawl with only one page and insufficient internal-link data.
 
-| Detail | Result |
-|---|---:|
-| Pages crawled | 1 |
-| Audit duration | 2.3 seconds |
-| Overall SEO score | 20/100 |
-| Overall status | Fail |
+The results below are records of individual runs, not claims about the websites' current SEO state. Website content, availability, and crawl behaviour can change, so a later run may produce different results.
 
-### Metric Results
-
-| Metric | Score | Status |
-|---|---:|---|
-| Title and meta description | 0/100 | Fail |
-| Broken internal links | N/A | Insufficient data |
-| Indexability and canonical tags | 0/100 | Fail |
-| Structured data | 0/100 | Fail |
-| AI crawler access | 100/100 | Pass |
-
-### Observations
-
-- The title and meta description metric received a low score because the page title was shorter than the configured length range.
-- No internal links were available for the broken-link metric to evaluate, so that metric was excluded from the overall score.
-- The indexability and structured-data checks identified issues according to the application's configured rules.
-- The configured AI crawler access check passed.
-
-The overall score was calculated using the available metrics rather than treating missing data as a zero.
-
-## 2. Zoho
+## 1. Zoho audit
 
 **Website:** https://www.zoho.com/
 
@@ -47,7 +23,7 @@ The overall score was calculated using the available metrics rather than treatin
 | Overall SEO score | 74/100 |
 | Overall status | Warning |
 
-### Metric Results
+### Metric results
 
 | Metric | Score | Status |
 |---|---:|---|
@@ -59,45 +35,93 @@ The overall score was calculated using the available metrics rather than treatin
 
 ### Observations
 
-- The crawler successfully analysed 10 pages.
-- It checked 103 internal links and did not identify any broken links in this crawl.
-- The title and meta description metric indicated room for improvement.
-- The indexability and canonical checks passed.
-- The structured-data metric received a low score based on the application's configured checks.
+- The crawler analysed 10 pages and checked 103 internal links without identifying a broken link in this run.
+- The title/meta metric indicated that some crawled pages did not meet the configured title and description length rules.
+- The indexability and canonical checks passed for the crawled pages.
+- The structured-data score was low under the application's configured rule, which checks for valid JSON-LD containing an `@type`.
 - The configured AI crawler access check passed.
+- The overall score was 74/100, reported as Warning.
 
-The overall result was 74/100, with the status reported as Warning.
+## 2. Wikipedia audit
+
+**Website:** https://www.wikipedia.org/
+
+| Detail | Result |
+|---|---:|
+| Pages crawled | 1 |
+| Audit duration | 2.3 seconds |
+| Overall SEO score | 20/100 |
+| Overall status | Fail |
+
+### Metric results
+
+| Metric | Score | Status |
+|---|---:|---|
+| Title and meta description | 0/100 | Fail |
+| Broken internal links | N/A | Insufficient data |
+| Indexability and canonical tags | 0/100 | Fail |
+| Structured data | 0/100 | Fail |
+| AI crawler access | 100/100 | Pass |
+
+### Observations
+
+- The title/meta metric scored zero under the configured length rule because the page title was shorter than the accepted range.
+- There were no internal links available for the broken-link metric to evaluate. The metric was therefore excluded from the overall score rather than treated as a perfect score.
+- The indexability and structured-data checks failed according to the application's configured rules.
+- The configured AI crawler access check passed.
+- The overall score was calculated from the metrics with available data.
 
 ## 3. Comparison
 
-| Measurement | Wikipedia | Zoho |
+| Measurement | Zoho | Wikipedia |
 |---|---:|---:|
-| Pages crawled | 1 | 10 |
-| Audit duration | 2.3 sec | 19.3 sec |
-| Overall score | 20/100 | 74/100 |
-| Overall status | Fail | Warning |
-| Broken links metric | N/A | 100/100 |
+| Pages crawled | 10 | 1 |
+| Audit duration | 19.3 sec | 2.3 sec |
+| Overall score | 74/100 | 20/100 |
+| Overall status | Warning | Fail |
+| Broken-links metric | 100/100 | N/A |
 
-These two runs demonstrate that the application can analyse websites with different crawl sizes and report metric-level results alongside an overall score.
+These runs demonstrate that the application can report results for different crawl sizes, including a case where a metric cannot be evaluated because there is insufficient data.
 
-## 4. Gemini Recommendations
+## 4. Additional audit output supplied
 
-Gemini was enabled for both sample audits.
+The following separate audit output was supplied during project review. Its domain is shown as `some-site.com`; this section records the values in that supplied report and does not treat it as the Zoho or Wikipedia run.
 
-- The Wikipedia audit produced three recommendations.
-- The Zoho audit produced three recommendations.
+**Audit timestamp:** 2026-12-02 13:46:22 UTC  
+**Pages crawled:** 4  
+**Overall SEO score:** 65.0/100 — Warning
 
-The recommendation module uses the audit findings to create a prioritised action list. The language model does not calculate metric scores or change the overall SEO score.
+| Metric | Weight | Score | Status | Reported issues |
+|---|---:|---:|---|---:|
+| Title tag and meta description | 25% | 50/100 | Fail | 3 |
+| Broken internal links | 25% | 10/100 | Fail | 9 |
+| Indexability and canonical tags | 20% | 100/100 | Pass | 0 |
+| Structured data (JSON-LD) | 15% | 100/100 | Pass | 0 |
+| AI search crawler access | 15% | 100/100 | Pass | 0 |
 
-If Gemini is unavailable or returns an invalid response, the application uses its rule-based fallback.
+### Main findings in the supplied run
 
-## 5. Testing Results
+- The About page title was 21 characters, below the configured 30–60 character range.
+- The Contact Us page title was 4 characters, and its meta description was 33 characters, both below the configured ranges.
+- Nine internal links were reported as inaccessible: some returned HTTP 403, while others produced SSL connection errors.
+- Indexability/canonical, structured-data, and AI search crawler access checks passed in this run.
+- The rule-based fallback generated two prioritised actions because `GEMINI_API_KEY` was not set.
 
-The automated test suite contains 67 test cases, including parametrised cases.
+**Interpretation:** A 403 response or SSL connection failure means the automated checker could not access the destination under its request conditions. It does not always prove that a normal visitor cannot open the destination. The current implementation nevertheless counts final 4xx/5xx responses and failed requests as broken/inaccessible links, as documented in `DECISIONS.md`.
 
-All tests passed in the recorded test run.
+## 5. Recommendations and LLM behaviour
 
-Testing covers:
+The application uses the audit findings to produce a prioritised action list. Python calculates all metric values and the overall score; Gemini is only asked to convert the findings into actions.
+
+For the recorded Zoho and Wikipedia sample runs, Gemini was enabled and produced three recommendations for each run. In the separately supplied `some-site.com` run, the report explicitly states that `GEMINI_API_KEY` was not set and that the rule-based fallback was used.
+
+The fallback ranks non-passing metrics using their weighted impact and ignores metrics whose score is unavailable. Recommendations should still be reviewed by a marketer before implementation.
+
+## 6. Automated testing
+
+The recorded automated test suite contains **67 test cases, including parametrised cases**, and all tests passed in the recorded run.
+
+The documented tests use a local test website and mocked Gemini responses. Coverage includes:
 
 - URL validation and request handling.
 - SSRF protection and private-address blocking.
@@ -107,18 +131,18 @@ Testing covers:
 - Gemini retries and invalid responses.
 - API and audit integration.
 
-The tests use a local test website and mocked Gemini responses, so they can run without depending on live websites or Gemini API availability.
+This allows the test suite to run without depending on live websites or Gemini API availability.
 
-## 6. Observations and Limitations
+## 7. Limitations
 
-- Audit results depend on the HTML returned by the target website at the time of crawling.
+- Results depend on the HTML and HTTP responses returned by a website at the time of the audit.
 - The crawler analyses server-delivered HTML and does not execute JavaScript.
-- A metric may be excluded from the overall score when there is insufficient data to evaluate it.
-- The audit checks are based on configured rules and should be treated as an initial SEO assessment, not a complete professional SEO evaluation.
-- Gemini recommendations depend on the audit findings provided to it. They should be reviewed before applying changes to a website.
+- A metric with insufficient data is excluded from the overall weighted average.
+- The broken-link rule also counts request failures and may count bot-protection responses such as 403 as inaccessible.
+- The structured-data metric checks for valid JSON-LD with an `@type`; it does not fully validate schema suitability or all required properties.
+- The audit uses configured rules and weights and should be treated as an initial SEO assessment, not a complete professional SEO evaluation.
+- Gemini recommendations depend on the findings supplied to it and should be reviewed before applying changes.
 
 ## Conclusion
 
-The sample runs demonstrate the main workflow of SEO Audit Assistant: crawling pages, extracting SEO information, calculating metric scores, producing an overall score and generating prioritised recommendations.
-
-The project also includes automated tests for important application components, URL security and fallback behaviour.
+The recorded runs demonstrate the main workflow of SEO Audit Assistant: crawling pages, extracting SEO information, calculating metric scores, producing an overall score, and generating prioritised recommendations. The project also includes automated tests for important application components, URL security, crawler behaviour, and recommendation fallback handling.

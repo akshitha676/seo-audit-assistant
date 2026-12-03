@@ -1,60 +1,58 @@
 # SEO Audit Assistant
 
-SEO Audit Assistant is a Python-based tool that crawls a website, checks important SEO factors, calculates an overall SEO score, and generates a prioritised list of recommended improvements using Google Gemini.
+A Python-based website auditing application that crawls accessible HTML pages, evaluates five SEO-related metrics, calculates a deterministic overall score, and produces a prioritised action list for a marketing user.
 
-The goal is to make a basic SEO audit easier to understand and act on. Instead of just reporting problems, the application highlights what needs attention and suggests what to fix first.
+**Repository:** https://github.com/akshitha676/seo-audit-assistant  
+**Live application:** https://seo-audit-assistant.onrender.com/
 
-## Key Features
+## What the application does
 
-- Crawl a website and analyse its HTML pages.
-- Check title tags and meta descriptions.
-- Detect broken internal links.
-- Check indexability and canonical tags.
-- Identify JSON-LD structured data.
-- Check whether selected AI search crawlers are allowed through `robots.txt`.
-- Calculate an overall SEO score using configurable metric weights.
-- Generate prioritised recommendations using Gemini.
-- Use a rule-based fallback if Gemini is unavailable.
-- Display audit results through a web interface.
-- Generate reports through the command-line interface.
+A user submits a website URL through the web interface, CLI, or API. The application validates the URL, checks the site's `robots.txt`, crawls accessible pages, extracts SEO information, evaluates the five configured metrics, and returns a structured audit report.
 
-## How It Works
+The key separation is:
 
-The project follows one important rule:
+> Python performs crawling, metric evaluation, and scoring. Gemini is used only to turn the findings into recommended actions.
 
-**All SEO measurements and scores are calculated by Python. Gemini is used only to generate the action list.**
+If Gemini is disabled, unavailable, or returns unusable output, the application uses a deterministic rule-based recommendation fallback. The report identifies which recommendation source was used.
 
-The crawler collects website information, the metric module evaluates it, and the scoring logic calculates the overall result. Gemini receives the audit findings and converts them into prioritised recommendations.
+## Features
 
-If Gemini fails or returns an invalid response, the application uses a rule-based recommendation system instead.
+- Breadth-first crawling of same-site HTML pages.
+- Title and meta-description length checks.
+- Internal-link status checks, including final responses after redirects.
+- Indexability and canonical-tag checks.
+- JSON-LD structured-data detection.
+- `robots.txt` access checks for selected search and AI-answer crawlers.
+- Weighted overall SEO score, with unavailable metrics excluded and remaining weights rebalanced.
+- Gemini-generated prioritised actions with a rule-based fallback.
+- Web interface, command-line interface, and JSON API.
+- URL validation and SSRF-oriented protection against private/internal destinations.
 
-This keeps the audit scores independent of the language model.
+## Five SEO metrics
 
-## SEO Metrics
-
-The application evaluates five metrics:
-
-| Metric | Weight | What it checks |
+| Metric | Weight | Measurement |
 |---|---:|---|
-| Title and meta description | 25% | Whether titles and descriptions are present and within the configured length ranges |
-| Broken internal links | 25% | Whether internal links return errors |
-| Indexability and canonical tags | 20% | Noindex directives and canonical tag presence |
-| Structured data | 15% | JSON-LD structured data containing an `@type` property |
-| AI crawler access | 15% | Whether configured AI search crawlers are allowed by `robots.txt` |
+| Title and meta description | 25% | A page passes when its title is 30–60 characters and its meta description is 70–160 characters. The metric score is the percentage of crawled pages passing. |
+| Broken internal links | 25% | Internal links are requested. A final 4xx/5xx response or a failed request is counted as broken. Each broken link reduces the metric score by 10 points, down to zero. If no links are checked, the metric is unavailable. |
+| Indexability and canonical tags | 20% | A page passes when no `noindex` directive is found and a canonical tag is present. |
+| Structured data (JSON-LD) | 15% | A page passes when it contains at least one valid JSON-LD block with an `@type` property. |
+| AI search crawler access | 15% | The application's `robots.txt` parser checks whether configured answer/search crawlers are allowed. Training crawlers are reported separately and are not included in this score. |
 
-The overall score is calculated as a weighted average of available metric scores. Metrics with insufficient data are excluded, and the remaining weights are adjusted accordingly.
+The configured answer/search crawlers are `OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Claude-SearchBot`, and `Googlebot`. Training-related crawlers are listed separately as an informational choice.
 
-## Technology Stack
+Metric statuses use the configured thresholds: **Pass** at 90 or above, **Warning** from 60 to below 90, and **Fail** below 60. The overall score is a weighted average of available metric scores; if a metric has insufficient data, it is excluded and the remaining weights are adjusted.
+
+## Technology stack
 
 - **Language:** Python
-- **Backend:** FastAPI
+- **Backend/API:** FastAPI
 - **HTML parsing:** BeautifulSoup
 - **HTTP requests:** Requests
-- **AI integration:** Google Gemini API
-- **Frontend:** HTML, CSS and JavaScript
+- **AI recommendations:** Google Gemini API
+- **Frontend:** HTML, CSS, JavaScript
 - **Testing:** Pytest and HTTPX
 
-## Project Structure
+## Project structure
 
 ```text
 seo-audit-assistant/
@@ -83,70 +81,78 @@ seo-audit-assistant/
 
 ## Setup
 
-Clone the repository:
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/akshitha676/seo-audit-assistant.git
 cd seo-audit-assistant
 ```
 
-Create and activate a virtual environment:
+### 2. Create and activate a virtual environment
+
+Linux/macOS:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-On Windows:
+Windows PowerShell:
 
-```bash
-.venv\Scripts\activate
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
 ```
 
-Install dependencies:
+### 3. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Create the environment file:
+### 4. Configure environment variables
 
 ```bash
 cp .env.example .env
 ```
 
-Add your Gemini API key to `.env`:
+Add your Gemini API key and, if required, a supported model identifier:
 
 ```env
 GEMINI_API_KEY=your_api_key_here
 GEMINI_MODEL=your_supported_gemini_model
 ```
 
-You can generate an API key through Google AI Studio.
+Do not commit the `.env` file or a real API key. The application can still perform audits without a Gemini key; it then uses the rule-based recommendation fallback.
 
-If Gemini is unavailable or no API key is configured, the application can still perform audits using the rule-based recommendation fallback.
-
-## Running the Application
-
-Start the FastAPI server:
+## Run the web application
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-Open the application in your browser:
+Open:
 
-```text
-http://127.0.0.1:8000
+- Web interface: `http://127.0.0.1:8000`
+- API documentation: `http://127.0.0.1:8000/docs`
+
+## API usage
+
+The application exposes `POST /audit`.
+
+Example:
+
+```bash
+curl -X POST http://127.0.0.1:8000/audit \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://example.com","max_pages":25,"use_llm":true}'
 ```
 
-API documentation is available at:
+The response includes crawl information, individual metric results, the overall score, and the prioritised action list.
 
-```text
-http://127.0.0.1:8000/docs
-```
+The documented error cases include invalid request fields/page limits (`422`), invalid URLs or private/internal addresses (`400`), and unavailable/non-HTML starting pages (`502`).
 
-## Command-Line Usage
+## CLI usage
 
 Generate a Markdown report:
 
@@ -154,59 +160,27 @@ Generate a Markdown report:
 python3 cli.py https://example.com --max-pages 30 --format md --out report.md
 ```
 
-Run an audit without Gemini:
+Run without Gemini:
 
 ```bash
 python3 cli.py https://example.com --no-llm
 ```
 
-The CLI also supports JSON output:
+Generate JSON output:
 
 ```bash
 python3 cli.py https://example.com --format json
 ```
 
-## API Usage
-
-The application provides a `POST /audit` endpoint.
-
-Example request:
-
-```bash
-curl -X POST http://127.0.0.1:8000/audit \
--H "Content-Type: application/json" \
--d '{"url": "https://example.com", "max_pages": 25, "use_llm": true}'
-```
-
-The response contains crawl information, individual metric results, the overall score, and the prioritised action list.
-
-### Error Handling
-
-| Situation | HTTP Status | Error |
-|---|---:|---|
-| Invalid request fields or page limit | 422 | `invalid_request` |
-| Invalid URL or private/internal address | 400 | `invalid_url` |
-| Website unavailable or starting page is not HTML | 502 | `fetch_failed` |
-
-## Running Tests
-
-Run the automated test suite:
+## Run automated tests
 
 ```bash
 pytest -v
 ```
 
-The test suite contains 67 test cases, including parametrised cases. Tests run offline using a local test website and mocked Gemini responses.
+The recorded test suite contains **67 test cases, including parametrised cases**. The documented test setup uses a local test website and mocked Gemini responses, so the suite does not depend on live websites or a working Gemini API.
 
-Coverage includes:
-
-- Request validation and URL security.
-- HTML parsing and SEO metric calculations.
-- Crawler behaviour and redirect handling.
-- `robots.txt` rules.
-- SSRF protection.
-- Gemini retries and invalid responses.
-- API and audit integration.
+The test coverage described in the project includes request validation, URL security/SSRF protection, HTML parsing, SEO metric calculations, crawler and redirect behaviour, `robots.txt` rules, Gemini retries/invalid responses, and API/audit integration.
 
 ## Architecture
 
@@ -217,52 +191,50 @@ Coverage includes:
                   POST /audit
                      |
                      v
-                 security.py
-             URL validation and SSRF
+              security.py
+        URL validation and SSRF checks
                      |
                      v
-                 crawler.py
-              robots.txt and BFS crawl
+                crawler.py
+          robots.txt and BFS crawling
                      |
              +-------+-------+
              |               |
              v               v
          fetcher.py       parser.py
-       HTTP requests     HTML extraction
+       HTTP requests    HTML extraction
              |               |
              +-------+-------+
                      |
                      v
-                 metrics.py
-             Five SEO metrics and
-               overall score
+                metrics.py
+          Five SEO metrics and score
                      |
                      v
                   llm.py
-          Gemini recommendations
-            or rule-based fallback
+       Gemini actions or rule-based fallback
                      |
                      v
-                Audit Report
-             Web UI / JSON / CLI
+                Audit report
+              Web UI / JSON / CLI
 ```
 
-The web application and CLI use the same audit workflow through `run_audit()`.
+The web application and CLI share the audit workflow through `run_audit()`. Metric thresholds, scoring weights, crawl limits, and crawler lists are configured in `app/config.py`.
 
-Metric thresholds, scoring weights and crawler bot lists are configured in `app/config.py`.
+## Current limitations
 
-## Limitations
-
-- The crawler analyses server-delivered HTML. Content rendered only through JavaScript may not be available for analysis.
-- The maximum crawl size is 100 pages, with a default of 25 pages.
-- Crawling is subject to a two-minute time budget.
-- DNS rebinding may theoretically bypass SSRF validation between DNS resolution and the actual request.
+- The crawler analyses server-delivered HTML and does not execute JavaScript; content rendered only in the browser may not be included.
+- The default crawl limit is 25 pages and the configured maximum is 100 pages.
+- A crawl has a two-minute time budget.
+- Internal-link checking is bounded; the crawler has a configured cap on additional link checks.
+- A 401, 403, or 429 response can reflect bot protection rather than a page that is unavailable to a human visitor. The current scoring rules still count these as inaccessible/broken.
+- Redirects are followed when checking final responses. A redirect that leaves the original site can therefore be evaluated using the destination response; this is a known limitation.
+- DNS rebinding is a theoretical residual risk between validation and a later request.
 - The API does not currently implement authentication or rate limiting.
+- The current JSON-LD check is a presence/validity check for an `@type`; it does not fully validate whether the schema type and required properties are appropriate for each page.
 
-## Project Documents
+## Project documents
 
-Additional project documentation:
-
-- `RESULTS.md` – Sample audit results and observations.
-- `DECISIONS.md` – Technical decisions made during development.
-- `AI_USAGE.md` – How AI is used in the application and during development.
+- `RESULTS.md` — selected website, sample audit results, test results, and limitations.
+- `DECISIONS.md` — assumptions, ambiguity decisions, and three choices to revisit.
+- `AI_USAGE.md` — AI tools used, examples of poor AI output, independent verification, and next improvements.

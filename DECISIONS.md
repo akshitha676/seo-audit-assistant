@@ -1,40 +1,29 @@
 # DECISIONS
 
-## Assumptions and Why I Made Them
+## Assumptions and why I made them
 
-1. **Internal links:** I treated links from the same website as internal, ignoring the `www` difference. Subdomains such as `blog.example.com` are treated as external. I chose this to keep the crawling logic simple and consistent.
+1. **Internal links:** Links on the same host are treated as internal, ignoring the `www.` prefix. Subdomains such as `blog.example.com` are treated as external. This keeps the crawl scope simple and consistent.
+2. **Static HTML:** The crawler analyses server-delivered HTML rather than launching a browser. This was a practical choice within the available development time; JavaScript-rendered content may be missed.
+3. **Crawl limits:** The default is 25 pages, the maximum is 100, the request timeout is 10 seconds, and the overall crawl time budget is two minutes. A 0.25-second delay is used by default between page requests. These limits reduce load and prevent unbounded crawls.
+4. **`robots.txt`:** The crawler checks the site's rules before crawling. Disallowed pages are skipped. If `robots.txt` is unavailable, the current implementation assumes access is allowed and records a note.
+5. **Broken links:** A link is counted as broken when its final response is 4xx/5xx or the request fails. Redirects are followed, and the final response is evaluated. This includes 401, 403, and 429, although these may indicate bot protection rather than a broken page.
+6. **Metadata lengths:** Whitespace is normalised and HTML entities are decoded before character counts are evaluated. Titles must be 30–60 characters and descriptions 70–160 characters, inclusive.
+7. **Scoring:** The metric weights are title/meta 25%, broken links 25%, indexability 20%, structured data 15%, and AI crawler access 15%. Each broken link reduces the broken-link score by 10 points, with a floor of zero. A metric with no measurable data is unavailable and excluded from the weighted average.
+8. **Metric status:** A metric score of 90 or above is Pass; 60–89 is Warning; below 60 is Fail. These thresholds were not specified in the brief, so I selected them as a consistent interpretation.
+9. **URL input:** If a user omits the scheme, the application assumes HTTPS.
+10. **Security and untrusted content:** User-supplied URLs are checked to reduce SSRF risk, including checks on redirect destinations. Website content is treated as untrusted; the frontend uses `textContent`, and findings sent to Gemini are enclosed in `<findings>` tags with instructions to treat them as data.
 
-2. **Static HTML:** I decided to support static HTML pages instead of using a browser automation tool. Since I had limited development time, this was a practical choice. It also means JavaScript-rendered content may not be included in the audit.
+## Ambiguities in the brief and how I resolved them
 
-3. **Crawl limits:** The crawler checks 25 pages by default and allows a maximum of 100 pages. I added a 0.25-second delay between requests and a two-minute time limit to avoid sending too many requests to a website.
+- The brief specified two mandatory metrics and asked for three additional metrics. I implemented exactly five metrics in total.
+- I selected indexability/canonical tags, JSON-LD structured data, and AI search crawler access as the three additional metrics because they provide technical and AI-search-related signals.
+- The brief did not define metric weights or an overall scoring formula. I selected the weights above and use a weighted average of available metric scores.
+- The brief says zero broken links is the pass rule. I therefore treat any detected broken/inaccessible link as a non-pass; the numeric metric score decreases by 10 points per broken link.
+- For AI crawler access, I score answer/search crawlers (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Claude-SearchBot`, and `Googlebot`). Training crawlers are listed separately because allowing or blocking model-training crawlers is a site owner's policy choice.
+- I did not add a database because the required workflow is request-based and returns an audit report without requiring persistent audit history.
 
-4. **robots.txt:** The crawler checks the website's `robots.txt` rules. If a URL is disallowed, it is marked as skipped instead of being crawled.
+## Three decisions I would revisit
 
-5. **Broken links:** I consider a link broken if its final response is a 4xx or 5xx status code, or if it cannot be reached because of a timeout, DNS error or redirect loop. Redirects are followed and one retry is allowed. Status codes 401, 403 and 429 are also counted, although they may indicate that the website is blocking automated requests.
-
-6. **Title and description length:** I count characters after removing extra whitespace and decoding HTML entities. The accepted ranges are 30–60 characters for titles and 70–160 for meta descriptions.
-
-7. **Overall SEO score:** I calculate the score using a weighted average of five metrics: title and meta description (25%), broken links (25%), indexability (20%), structured data (15%) and AI crawler access (15%). Each broken link reduces its metric score by 10 points.
-
-8. **URL format:** If a user enters a website without specifying `http` or `https`, the application assumes HTTPS.
-
-9. **URL security:** I added checks to prevent requests to private and internal IP addresses. This is important because users can submit any URL for auditing, which could otherwise create an SSRF security risk.
-
-10. **Handling website content:** I treat the content collected from websites as untrusted input. The frontend displays it using `textContent`, and the findings sent to Gemini are placed inside `<findings>` tags with instructions to treat the content as data.
-
-## Decisions Where the Brief Was Not Clear
-
-- The brief mentioned two mandatory metrics and three additional metrics. I included exactly five metrics in total.
-- Since the audit is performed on multiple pages, I calculate each metric at the website level based on the percentage of pages that pass. A score of 90 or above is considered a pass, while 60–89 is a warning.
-- For broken links, I kept the rule that even one broken link results in a failure.
-- I did not use a database because it was not required for the main functionality.
-- For AI search engine access, I included bots such as OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot and Googlebot. I also report training-related bots separately because allowing or blocking them is a website owner's choice.
-- The three additional metrics I selected were indexability and canonical tags, structured data using JSON-LD, and AI crawler access. I did not include H1 tags, image alt text, page speed or `llms.txt` because I wanted to focus on the checks I considered more useful for this version.
-
-## Three Things I Would Improve
-
-1. **Scoring weights:** I selected the weights and the 10-point penalty for broken links based on my own judgement. With more time, I would compare them against real website performance data.
-
-2. **Page importance:** Currently, every page has the same importance in the overall score. In reality, a pricing page may be more important than a less frequently visited page. I would like to improve this by considering page importance.
-
-3. **Structured data:** Currently, the check focuses on whether valid JSON-LD is present. It does not verify whether the schema type is appropriate for the page or whether all required fields are included. This is something I would improve in a future version.
+1. **Scoring weights and link penalty:** These were selected as practical rules, not calibrated against search-performance data. I would test alternative weights and penalties against a larger set of websites.
+2. **Page importance:** Every crawled page currently contributes equally to page-based metrics. A product, pricing, or conversion page may deserve more weight than a low-priority page.
+3. **Structured-data validation:** The current check confirms valid JSON-LD containing `@type`, but does not establish whether the schema type fits the page or whether all recommended/required properties are present. I would add page-type-aware validation.
